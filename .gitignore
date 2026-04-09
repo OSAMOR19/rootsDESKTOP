@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js build outputs
+.next/
+out/
+
+# Electron build outputs — NEVER commit these (binaries exceed GitHub's 100MB limit)
+dist/
+dist-electron/
+release/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.production
+
+# macOS metadata
+.DS_Store
+**/.DS_Store
+._*
+**/._*
+*.AppleDouble
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Editor directories
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# Temp files
+*.tmp
+*.temp

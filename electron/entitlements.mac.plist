@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS Hardened Runtime entitlements for Roots.app.
+  Required when `hardenedRuntime: true` is set in electron-builder config.
+  Without these, certain features (audio, JIT, Node native modules) will be
+  blocked by the OS security policy.
+-->
+<plist version="1.0">
+  <dict>
+    <!-- Allow JIT compilation (required by V8 / Node.js) -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+
+    <!-- Allow loading unsigned native libraries (.node files from TensorFlow, sharp, etc.) -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+
+    <!-- Allow dyld environment variables (needed by some native node modules) -->
+    <key>com.apple.security.cs.allow-dyld-environment-variables</key>
+    <true/>
+
+    <!-- Disable Library Validation so native .node modules can load -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+
+    <!-- Audio input (microphone) — needed for audio analysis features -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+
+    <!-- Network access (Supabase, R2, Stripe API calls) -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+
+    <!-- File downloads to user-selected locations via save dialog -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+  </dict>
+</plist>

@@ -1,0 +1,50 @@
+[
+  {
+    "title": "okok",
+    "genre": "Afrobeat",
+    "description": "iouboiub",
+    "allowCash": false,
+    "id": "ctfg24lrr",
+    "coverImage": "https://pub-341adae064d44f7e82eea95b2797aca2.r2.dev/packs_1765595782737_okok_cover.png",
+    "sampleCount": 3,
+    "createdAt": "2025-12-13T03:16:27.612Z",
+    "samples": [
+      "6r4yfe9bv",
+      "2wjh61cn9",
+      "opgyh1yey"
+    ]
+  },
+  {
+    "title": "DUDU",
+    "genre": "Afrobeats",
+    "description": "AFROOOJUJUU",
+    "allowCash": false,
+    "id": "ds4g5av40",
+    "coverImage": "https://pub-341adae064d44f7e82eea95b2797aca2.r2.dev/packs_1765945618467_DUDU_cover.png",
+    "sampleCount": 3,
+    "createdAt": "2025-12-17T04:27:03.508Z",
+    "samples": [
+      "lm1zod2ik",
+      "rge5yg58z",
+      "47iixfxxb"
+    ],
+    "featuredSampleId": "lm1zod2ik"
+  },
+  {
+    "title": "MY GUY",
+    "genre": "Afrobeats",
+    "description": "we are happy and moving great now ooo",
+    "allowCash": false,
+    "id": "kqljdq8er",
+    "coverImage": "https://pub-341adae064d44f7e82eea95b2797aca2.r2.dev/packs_MY_GUY_1766624649362_cover.png",
+    "sampleCount": 3,
+    "createdAt": "2025-12-19T21:01:38.868Z",
+    "samples": [
+      "luu1csoes",
+      "ape3f28a4",
+      "l7r5gacyc"
+    ],
+    "featuredSampleId": "luu1csoes",
+    "name": "MY GUY"
+  }
+]

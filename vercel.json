@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "app/api/analyze/route.ts": {
+      "memory": 1024,
+      "maxDuration": 10
+    }
+  }
+}
+
