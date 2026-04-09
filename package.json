@@ -131,17 +131,30 @@
       {
         "from": ".next/standalone",
         "to": ".next/standalone",
-        "filter": ["**/*", "!._*", "!**/.DS_Store", "!**/._*"]
+        "filter": [
+          "**/*",
+          "!._*",
+          "!**/.DS_Store",
+          "!**/._*"
+        ]
       },
       {
         "from": ".next/static",
         "to": ".next/standalone/.next/static",
-        "filter": ["**/*", "!._*", "!**/.DS_Store"]
+        "filter": [
+          "**/*",
+          "!._*",
+          "!**/.DS_Store"
+        ]
       },
       {
         "from": "public",
         "to": "public",
-        "filter": ["**/*", "!._*", "!**/.DS_Store"]
+        "filter": [
+          "**/*",
+          "!._*",
+          "!**/.DS_Store"
+        ]
       }
     ],
     "asar": true,
@@ -156,11 +169,15 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "public/icons/icon.icns",
@@ -173,20 +190,35 @@
     "dmg": {
       "title": "${productName} ${version}",
       "contents": [
-        { "x": 130, "y": 220 },
-        { "x": 410, "y": 220, "type": "link", "path": "/Applications" }
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
       ],
-      "window": { "width": 540, "height": 380 }
+      "window": {
+        "width": 540,
+        "height": 380
+      }
     },
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "public/icons/icon.ico"
