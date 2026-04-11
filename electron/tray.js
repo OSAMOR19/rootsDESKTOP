@@ -6,19 +6,24 @@ const path = require('path');
 let tray = null;
 
 function setupTray(electronApp, mainWindow) {
-  // Use the app icon; fall back to a blank 16×16 if missing
-  const iconPath = path.join(
-    electronApp.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'public'),
-    'icons',
-    process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-  );
+  const isPackaged = electronApp.isPackaged;
+
+  // macOS: use .icns (has all resolution variants); Windows: .ico; Linux: .png
+  let iconFile;
+  if (process.platform === 'darwin') {
+    iconFile = path.join(isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'public'), 'icons', 'icon.icns');
+  } else if (process.platform === 'win32') {
+    iconFile = path.join(isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'public'), 'icons', 'icon.ico');
+  } else {
+    iconFile = path.join(isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'public'), 'icons', 'icon.png');
+  }
 
   let icon;
   try {
-    const raw = nativeImage.createFromPath(iconPath);
+    const raw = nativeImage.createFromPath(iconFile);
     icon = raw.isEmpty()
       ? nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHklEQVQ4T2NkYGD4z8BAAowDLxgVMCpgVAAFBgAGBQABk3zUBAAAAABJRU5ErkJggg==')
-      : (process.platform === 'darwin' ? raw.resize({ width: 22, height: 22 }) : raw.resize({ width: 32, height: 32 }));
+      : raw.resize({ width: process.platform === 'darwin' ? 22 : 32, height: process.platform === 'darwin' ? 22 : 32 });
   } catch {
     icon = nativeImage.createEmpty();
   }

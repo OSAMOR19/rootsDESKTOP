@@ -10,6 +10,14 @@ const { setupUpdater } = require('./updater');
 const IS_DEV = process.env.NODE_ENV !== 'production';
 const PRELOAD_PATH = path.join(__dirname, 'preload.js');
 
+// Resolve the Roots icon path (works in dev and packaged)
+function getIconPath() {
+  const base = app.isPackaged
+    ? process.resourcesPath
+    : path.join(__dirname, '..');
+  return path.join(base, 'public', 'icons', 'icon.png');
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 let mainWindow = null;
 let serverUrl = null;
@@ -30,6 +38,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#0f0f0f',
+    icon: getIconPath(),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: PRELOAD_PATH,
@@ -46,6 +55,22 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
     if (IS_DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
+  });
+
+  // Safety fallback — always show the window after 10 s even if
+  // ready-to-show never fires (e.g. server crash / missing assets).
+  const showTimeout = setTimeout(() => {
+    if (mainWindow && !mainWindow.isVisible()) {
+      console.warn('[Roots] ready-to-show timed out — forcing window visible');
+      mainWindow.show();
+      if (IS_DEV) mainWindow.webContents.openDevTools({ mode: 'detach' });
+    }
+  }, 10_000);
+  mainWindow.once('ready-to-show', () => clearTimeout(showTimeout));
+
+  // Log page-load failures so they're diagnosable in the terminal
+  mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    console.error(`[Roots] Page failed to load: ${code} ${desc} → ${url}`);
   });
 
   // Open external links in the OS default browser, not inside Electron
@@ -107,6 +132,45 @@ ipcMain.handle('open-external', (_event, url) => {
 // Expose native dark/light mode
 ipcMain.handle('get-theme', () => nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
 
+// ─── Native Drag-and-Drop Handlers ───────────────────────────────────────────
+const os = require('os');
+const fs = require('fs');
+
+// Step 1: Download the audio from the server and cache it as a real temp file
+ipcMain.handle('save-temp-file', async (_event, { url, fileName }) => {
+  const tempPath = path.join(os.tmpdir(), fileName);
+  const https = url.startsWith('https') ? require('https') : require('http');
+  await new Promise((resolve, reject) => {
+    const file = fs.createWriteStream(tempPath);
+    https.get(url, (res) => {
+      res.pipe(file);
+      file.on('finish', () => file.close(resolve));
+    }).on('error', (err) => {
+      fs.unlink(tempPath, () => {});
+      reject(err);
+    });
+  });
+  return tempPath;
+});
+
+// Step 2: Trigger the native OS drag with the cached file
+ipcMain.on('start-drag', (event, filePath) => {
+  event.sender.startDrag({
+    file: filePath,
+    icon: path.join(__dirname, '..', 'public', 'icons', 'icon.png'),
+  });
+});
+
+// Resolve a /public/ URL to an absolute file path for instant local file:// loading
+ipcMain.handle('get-public-path', (_event, publicRelativePath) => {
+  // In dev: project root/public; in packaged: resourcesPath/public
+  const base = app.isPackaged
+    ? path.join(process.resourcesPath, 'public')
+    : path.join(__dirname, '..', 'public');
+  const cleanPath = publicRelativePath.replace(/^\//, '');
+  return path.join(base, cleanPath);
+});
+
 // ─── App Lifecycle ─────────────────────────────────────────────────────────────
 app.whenReady().then(async () => {
   if (!IS_DEV) {
@@ -122,6 +186,10 @@ app.whenReady().then(async () => {
   }
 
   createWindow();
+  // Set macOS dock icon explicitly (needed in dev/unpacked mode)
+  if (process.platform === 'darwin' && app.dock) {
+    app.dock.setIcon(getIconPath());
+  }
   setupTray(app, mainWindow);
   if (!IS_DEV) setupUpdater();
 });

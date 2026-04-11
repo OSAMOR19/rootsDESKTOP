@@ -12,6 +12,28 @@ const { app } = require('electron');
 const { fork } = require('child_process');
 const path = require('path');
 const net = require('net');
+const fs = require('fs');
+
+// ─── Load env vars from bundled .env.local in packaged app ───────────────────
+function loadEnvFile(resourcesPath) {
+  const envPath = path.join(resourcesPath, '.env.local');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    // Strip surrounding quotes if present
+    if ((val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (!process.env[key]) process.env[key] = val; // don't override OS env
+  }
+}
 
 // ─── Find a free TCP port ─────────────────────────────────────────────────────
 function getFreePort() {
@@ -61,6 +83,14 @@ async function startNextServer() {
 
   const standaloneDir = path.join(resourcesPath, '.next', 'standalone');
 
+  // Load .env.local from resources so API routes have access to secrets
+  loadEnvFile(resourcesPath);
+
+  // Resolve the absolute path to the bundled ffmpeg binary.
+  // ffmpeg-static's index.js checks FFMPEG_BIN first, so this bypasses all
+  // require() context ambiguity inside the compiled Next.js server bundle.
+  const ffmpegBin = path.join(standaloneDir, 'node_modules', 'ffmpeg-static', 'ffmpeg');
+
   serverProcess = fork(serverScript, [], {
     env: {
       ...process.env,
@@ -70,9 +100,11 @@ async function startNextServer() {
       // Explicitly tell the Next.js server where it lives on disk.
       // Without this, public/ and _next/static/ assets 404 in packaged builds.
       NEXTJS_DIR: standaloneDir,
+      // Absolute path to bundled ffmpeg binary — bypasses require() resolution.
+      FFMPEG_BIN: ffmpegBin,
     },
     cwd: standaloneDir,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     detached: false,
   });
 

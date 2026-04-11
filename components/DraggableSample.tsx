@@ -84,23 +84,41 @@ export default function DraggableSample({
   const waveformRef = useRef<HTMLDivElement>(null)
   const isInitializingRef = useRef(false)
   const initTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const cachedTempPathRef = useRef<string | null>(null) // native drag: absolute path to /tmp file
 
-  // Pre-fetch audio on hover to ensure it's ready for synchronous drag
+  // Pre-fetch audio on hover — save real temp file for native OS drag
   const prefetchAudio = async () => {
-    if (cachedBlob) return
+    if (cachedTempPathRef.current || cachedBlob) return // already cached
 
-    // Get real URL
+    // Build absolute URL
     let url = sample.url || audioUrl || `/audio/${sample.filename || sample.name}`
     if (url && !url.startsWith('http')) {
       url = `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`
     }
+    if (!url) return
 
-    if (url) {
+    const electronAPI = (window as any).electronAPI
+    if (electronAPI?.saveTempFile) {
+      // Electron path: download → save to /tmp → store absolute path in ref
       try {
-        const res = await fetch(url)
-        const blob = await res.blob()
+        const rawName = sample.name || sample.filename || 'sample'
+        const fileName = `${rawName.replace(/\.(wav|mp3|ogg|m4a)$/i, '')}.wav`
+        const tempPath = await electronAPI.saveTempFile(url, fileName)
+        cachedTempPathRef.current = tempPath
+        console.log('📦 Cached to disk for native drag:', tempPath)
+      } catch (e) {
+        console.warn('Native prefetch failed, trying blob fallback:', e)
+        try {
+          const blob = await fetch(url).then(r => r.blob())
+          setCachedBlob(blob)
+        } catch { /* silent */ }
+      }
+    } else {
+      // Web/browser fallback: cache as blob
+      try {
+        const blob = await fetch(url).then(r => r.blob())
         setCachedBlob(blob)
-        console.log('📦 Sample pre-fetched for drag:', sample.name)
+        console.log('📦 Sample pre-fetched (web mode):', sample.name)
       } catch (e) {
         console.warn('Failed to pre-fetch sample:', e)
       }
@@ -199,12 +217,29 @@ export default function DraggableSample({
             })
           }
 
-          // Load audio if URL is available or if it's the recent song with recorded buffer
+          // Load audio — prefer file:// for local public assets in Electron (instant)
           if (audioUrl) {
-            ws.load(audioUrl).catch((error) => {
-              if (error?.name === 'AbortError') return // Ignore abort errors (React Strict Mode cleanup)
-              console.error('Error loading audio:', error)
-            })
+            const electronAPI = (window as any).electronAPI
+            if (electronAPI?.getPublicPath && audioUrl.startsWith('/')) {
+              // Resolve to a native file:// path to skip the HTTP server
+              electronAPI.getPublicPath(audioUrl)
+                .then((absPath: string) => {
+                  const fileUrl = `file://${absPath}`
+                  ws.load(fileUrl).catch((error: any) => {
+                    if (error?.name === 'AbortError') return
+                    // Fallback to HTTP URL
+                    ws.load(audioUrl).catch((e: any) => { if (e?.name !== 'AbortError') console.error('Fallback audio load error:', e) })
+                  })
+                })
+                .catch(() => {
+                  ws.load(audioUrl).catch((e: any) => { if (e?.name !== 'AbortError') console.error('Audio load error:', e) })
+                })
+            } else {
+              ws.load(audioUrl).catch((error) => {
+                if (error?.name === 'AbortError') return
+                console.error('Error loading audio:', error)
+              })
+            }
           } else if (sample.isRecentSong && recordedAudioBuffer) {
             // For the recent song, use the recorded audio buffer
             try {
@@ -536,36 +571,36 @@ export default function DraggableSample({
 
     // Get the real audio URL from the sample
     let realAudioUrl = sample.url || audioUrl || `/audio/${sample.filename || sample.name}`
-
-    // Ensure absolute URL
     if (realAudioUrl && !realAudioUrl.startsWith('http')) {
       realAudioUrl = `${window.location.origin}${realAudioUrl.startsWith('/') ? '' : '/'}${realAudioUrl}`
     }
 
-    console.log('🖱️ Dragging sample:', sample.name, 'URL:', realAudioUrl)
-
-    // Prepare filename
     const rawName = sample.name || sample.filename || 'sample'
     const cleanName = rawName.replace(/\.(wav|mp3|ogg|m4a)$/i, '')
     const finalFileName = `${cleanName}.wav`
 
-    // Create drag data for DAW integration
-    const dragData = {
-      type: "audio/sample",
-      name: finalFileName,
-      url: realAudioUrl,
-      bpm: sample.bpm
+    console.log('🖱️ Dragging sample:', sample.name, 'URL:', realAudioUrl)
+
+    // ── Electron: native OS drag ───────────────────────────────────────────────
+    const electronAPI = (window as any).electronAPI
+    if (electronAPI?.startDrag && cachedTempPathRef.current) {
+      // Real /tmp file is ready — hand off to Electron's native startDrag
+      e.preventDefault()
+      electronAPI.startDrag(cachedTempPathRef.current)
+      console.log('🎯 Native OS drag started:', cachedTempPathRef.current)
+      return
+    }
+    // If no cached path yet, trigger background prefetch for next time
+    if (electronAPI?.saveTempFile && !cachedTempPathRef.current) {
+      prefetchAudio() // fire-and-forget
     }
 
-    // 1. Text/URI (Standard DAW Support)
-    e.dataTransfer.setData("text/plain", realAudioUrl)
-    e.dataTransfer.setData("text/uri-list", realAudioUrl)
-    e.dataTransfer.setData("text/html", `<a href="${realAudioUrl}">${finalFileName}</a>`)
-    e.dataTransfer.setData("application/json", JSON.stringify(dragData))
-    e.dataTransfer.setData("audio/wav", realAudioUrl)
+    // ── Web fallback: dataTransfer URL/blob ────────────────────────────────────
+    const dragData = { type: 'audio/sample', name: finalFileName, url: realAudioUrl, bpm: sample.bpm }
+    e.dataTransfer.setData('text/plain', realAudioUrl)
+    e.dataTransfer.setData('text/uri-list', realAudioUrl)
+    e.dataTransfer.setData('application/json', JSON.stringify(dragData))
 
-    // 2. File Object (Standard File Drop) - SYNC ONLY!
-    // We rely on 'cachedBlob' being ready from onMouseEnter
     if (cachedBlob) {
       try {
         const audioFile = new File([cachedBlob], finalFileName, {
@@ -573,46 +608,20 @@ export default function DraggableSample({
           lastModified: Date.now()
         })
         e.dataTransfer.items.add(audioFile)
-        console.log('✅ Synchronously added cached File object to drag payload')
+        console.log('✅ Added cached File blob to drag')
       } catch (error) {
         console.warn('Error adding cached file:', error)
       }
-    } else {
-      console.warn('⚠️ No cached blob available for file drag. URL drag only.')
     }
 
-    // Create custom drag image
-    const dragImage = document.createElement("div")
-    dragImage.innerHTML = `
-      <div style="
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-        padding: 12px 16px;
-        border-radius: 8px;
-        font-family: system-ui;
-        font-size: 14px;
-        font-weight: 600;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-        white-space: nowrap;
-        max-width: 250px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      ">
-        🎵 ${sample.name}
-      </div>
-    `
-    dragImage.style.position = "absolute"
-    dragImage.style.top = "-1000px"
+    // Custom drag image
+    const dragImage = document.createElement('div')
+    dragImage.innerHTML = `<div style="background:linear-gradient(135deg,#10b981,#059669);color:white;padding:12px 16px;border-radius:8px;font-family:system-ui;font-size:14px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,.3);white-space:nowrap">🎵 ${sample.name}</div>`
+    dragImage.style.cssText = 'position:absolute;top:-1000px'
     document.body.appendChild(dragImage)
-
     e.dataTransfer.setDragImage(dragImage, 0, 0)
-
-    // Clean up drag image
-    setTimeout(() => {
-      document.body.removeChild(dragImage)
-    }, 0)
-
-    e.dataTransfer.effectAllowed = "copy"
+    setTimeout(() => document.body.removeChild(dragImage), 0)
+    e.dataTransfer.effectAllowed = 'copy'
   }
 
   const handleDragEnd = () => {

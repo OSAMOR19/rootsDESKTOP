@@ -1,7 +1,9 @@
 {
   "name": "roots-desktop",
-  "productName": "Roots",
+  "productName": "ROOTS",
   "version": "1.0.0",
+  "description": "ROOTS – AI-powered creative sample co-producer by Manifxt Audio",
+  "author": "Manifxt Audio",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -9,9 +11,10 @@
     "dev:electron": "concurrently --kill-others \"next dev\" \"wait-on http://localhost:3000 && cross-env NODE_ENV=development electron .\"",
     "build": "next build",
     "build:next": "next build",
-    "build:mac": "npm run build:next && electron-builder --mac",
-    "build:win": "npm run build:next && electron-builder --win",
-    "build:all": "npm run build:next && electron-builder --mac --win",
+    "copy:static": "cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public && cp node_modules/ffmpeg-static/ffmpeg .next/standalone/node_modules/ffmpeg-static/ffmpeg && chmod +x .next/standalone/node_modules/ffmpeg-static/ffmpeg",
+    "build:mac": "npm run build:next && npm run copy:static && electron-builder --mac",
+    "build:win": "npm run build:next && npm run copy:static && electron-builder --win",
+    "build:all": "npm run build:next && npm run copy:static && electron-builder --mac --win",
     "start": "next start",
     "lint": "next lint",
     "migrate:samples": "tsx scripts/migrateLocalSamples.ts",
@@ -109,8 +112,8 @@
   },
   "build": {
     "appId": "com.rootsai.desktop",
-    "productName": "Roots",
-    "copyright": "Copyright © 2024 Roots AI",
+    "productName": "ROOTS",
+    "copyright": "Copyright © 2026 Manifxt Audio",
     "directories": {
       "output": "dist",
       "buildResources": "public/icons"
@@ -125,9 +128,15 @@
       "public/**/*",
       "!public/**/{._*,*.DS_Store,*.svg}",
       "node_modules/electron-updater/**/*",
-      "!node_modules/**/{._*,*.DS_Store}"
+      "!node_modules/**/{._*,*.DS_Store}",
+      "!node_modules/@tensorflow/tfjs-node-gpu/**/*",
+      "!node_modules/@tensorflow/tfjs-node/deps/lib/**/*.dylib"
     ],
     "extraResources": [
+      {
+        "from": ".env.local",
+        "to": ".env.local"
+      },
       {
         "from": ".next/standalone",
         "to": ".next/standalone",
@@ -157,13 +166,7 @@
         ]
       }
     ],
-    "asar": true,
-    "asarUnpack": [
-      "node_modules/@tensorflow/**/*",
-      "node_modules/ffmpeg-static/**/*",
-      "node_modules/sharp/**/*",
-      "node_modules/essentia.js/**/*.wasm"
-    ],
+    "asar": false,
     "mac": {
       "category": "public.app-category.music",
       "target": [

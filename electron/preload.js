@@ -27,4 +27,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Check if running inside Electron
   isElectron: true,
+
+  // ─── Native Drag-and-Drop ──────────────────────────────────────────────────
+  // Step 1: Download audio URL → save to /tmp → return absolute path
+  saveTempFile: (url, fileName) =>
+    ipcRenderer.invoke('save-temp-file', { url, fileName }),
+
+  // Step 2: Trigger native OS drag with the temp file path
+  startDrag: (filePath) => ipcRenderer.send('start-drag', filePath),
+
+  // ─── Fast local audio loading ──────────────────────────────────────────────
+  // Resolve a /public/audio/... URL to an absolute file:// path on disk
+  getPublicPath: (relativePath) =>
+    ipcRenderer.invoke('get-public-path', relativePath),
 });
+
